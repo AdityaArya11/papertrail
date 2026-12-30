@@ -248,5 +248,33 @@ export const openApiSpec = {
         },
       },
     },
+    '/tracking/requests': {
+      post: {
+        tags: ['tracking'],
+        summary: 'Submit a public customer document order request',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['customerName', 'email', 'service'],
+                properties: {
+                  customerName: { type: 'string', example: 'Maya Lin' },
+                  email: { type: 'string', format: 'email', example: 'maya.lin@example.com' },
+                  service: { type: 'string', enum: [...SERVICE_CODES] },
+                  neededBy: { type: 'string', format: 'date', nullable: true },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '201': { description: 'Customer-safe confirmation receipt with generated reference' },
+          '400': { description: 'Invalid request fields or neededBy earlier than received date' },
+          '409': { description: 'Concurrent reference allocation conflict' },
+        },
+      },
+    },
   },
 } as const;

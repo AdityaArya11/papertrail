@@ -63,7 +63,7 @@ export function createApp(options: CreateAppOptions): Express {
   );
   app.use(
     `${API_BASE_PREFIX}${API_ROUTES.trackingLookup.replace('/lookup', '')}`,
-    createTrackingRouter(trackingService),
+    createTrackingRouter(trackingService, ordersService),
   );
 
   app.get(`${API_BASE_PREFIX}${API_ROUTES.docsJson}`, (_req, res) => {

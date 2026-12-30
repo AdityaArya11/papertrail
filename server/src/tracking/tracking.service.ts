@@ -6,6 +6,7 @@ import {
   CUSTOMER_SERVICE_NAMES,
   CUSTOMER_STAGE_LABELS,
   CUSTOMER_STATUS_MESSAGES,
+  type CustomerOrderRequestReceiptDto,
   type CustomerProgressStepDto,
   type CustomerProgressStepState,
   type CustomerTrackingResponseDto,
@@ -144,6 +145,21 @@ export class TrackingService {
         state,
       };
     });
+  }
+
+  toCustomerOrderReceipt(order: EnrichedOrderDto): CustomerOrderRequestReceiptDto {
+    // Explicit allowlist projection: never leak internal IDs, actor names, or metadata.
+    return {
+      reference: order.reference,
+      service: order.service,
+      serviceName: CUSTOMER_SERVICE_NAMES[order.service],
+      status: order.stage,
+      statusMessage: CUSTOMER_STATUS_MESSAGES[order.stage],
+      nextStepMessage: CUSTOMER_NEXT_STEP_MESSAGES[order.stage],
+      receivedOn: order.receivedOn,
+      estimatedCompletionDate: order.sla.dueDate,
+      neededBy: order.neededBy,
+    };
   }
 
   async lookupOrderForCustomer(

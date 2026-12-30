@@ -23,6 +23,7 @@ export const API_ROUTES = {
   orderResume: (id: string) => `/orders/${encodeURIComponent(id)}/resume`,
   orderHistory: (id: string) => `/orders/${encodeURIComponent(id)}/history`,
   trackingLookup: '/tracking/lookup',
+  trackingRequest: '/tracking/requests',
 } as const;
 
 export interface ApiErrorResponse {

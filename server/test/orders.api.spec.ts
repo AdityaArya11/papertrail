@@ -565,5 +565,6 @@ describe('Orders API (Express)', () => {
     expect(res.body.paths).toHaveProperty('/orders/priorities');
     expect(res.body.paths['/orders']).toHaveProperty('post');
     expect(res.body.paths).toHaveProperty('/tracking/lookup');
+    expect(res.body.paths).toHaveProperty('/tracking/requests');
   });
 });

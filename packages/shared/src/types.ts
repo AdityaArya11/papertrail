@@ -149,6 +149,22 @@ export interface CustomerTrackingResponseDto {
   progress: CustomerProgressStepDto[];
 }
 
+/**
+ * Intentionally minimal, customer-safe confirmation returned after submitting
+ * a document order request via the public portal.
+ */
+export interface CustomerOrderRequestReceiptDto {
+  reference: string;
+  service: ServiceCode;
+  serviceName: string;
+  status: OrderStage;
+  statusMessage: string;
+  nextStepMessage: string;
+  receivedOn: string;
+  estimatedCompletionDate: string;
+  neededBy: string | null;
+}
+
 export interface PaginatedOrdersResponseDto {
   data: EnrichedOrderDto[];
   meta: {
