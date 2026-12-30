@@ -15,9 +15,24 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 const SEED_ACTOR = 'system-seed';
 
 async function main(): Promise<void> {
+  const includeExtra = process.argv.includes('--extra');
   const referenceDate = referenceDateSchema.parse(process.env.REFERENCE_DATE || undefined);
   const sampleDataPath = path.resolve(__dirname, './data/sample-orders.json');
-  const rawOrders: unknown = JSON.parse(fs.readFileSync(sampleDataPath, 'utf-8'));
+  const baseOrders: unknown = JSON.parse(fs.readFileSync(sampleDataPath, 'utf-8'));
+
+  if (!Array.isArray(baseOrders)) {
+    throw new Error('Sample orders input must be an array');
+  }
+  let rawOrders: unknown[] = baseOrders;
+  if (includeExtra) {
+    const extraDataPath = path.resolve(__dirname, './data/extra-orders.json');
+    const extraOrders: unknown = JSON.parse(fs.readFileSync(extraDataPath, 'utf-8'));
+    if (!Array.isArray(extraOrders)) {
+      throw new Error('Extra orders input must be an array');
+    }
+    rawOrders = [...rawOrders, ...extraOrders];
+  }
+
   const preparedOrders = prepareSeedOrders(rawOrders, referenceDate);
 
   const orders = preparedOrders.map(({ orderData }) => orderData);

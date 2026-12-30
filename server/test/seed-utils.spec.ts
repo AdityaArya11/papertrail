@@ -1,4 +1,5 @@
 import { DEFAULT_REFERENCE_DATE, SERVICE_TARGET_WORKING_DAYS } from '@papertrail/shared';
+import extraOrders from '../prisma/data/extra-orders.json';
 import rawOrders from '../prisma/data/sample-orders.json';
 import { prepareSeedOrders } from '../prisma/seed-utils';
 
@@ -84,6 +85,17 @@ describe('prepareSeedOrders', () => {
     expect(() => prepareSeedOrders([first, first], DEFAULT_REFERENCE_DATE)).toThrow(
       /Duplicate order reference/,
     );
+  });
+
+  it('validates extended extra-orders dataset alongside the 12 core sample orders', () => {
+    const combined = prepareSeedOrders([...rawOrders, ...extraOrders], DEFAULT_REFERENCE_DATE);
+    expect(combined).toHaveLength(24);
+
+    const eligible = combined.filter(
+      (item) => item.orderData.stage !== 'DELIVERED' && item.orderData.stage !== 'ON_HOLD',
+    );
+    expect(eligible).toHaveLength(19);
+    expect(eligible.length).toBeGreaterThan(10);
   });
 
   it('rejects ON_HOLD orders missing heldFrom', () => {
