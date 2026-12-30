@@ -94,12 +94,22 @@ export interface PriorityRecommendationDto {
   service: ServiceCode;
   stage: OrderStage;
   receivedOn: string;
+  stageSince: string;
+  workingDaysInStage: number;
   neededBy: string | null;
   dueDate: string;
+  effectiveDueDate: string;
+  isActionableInternally: boolean;
   slaStatus: SlaStatus;
   workingDaysRemaining: number;
   isNeededByTighter: boolean;
   reason: string;
+}
+
+export interface ExcludedOnHoldSummaryDto {
+  total: number;
+  lateCount: number;
+  missingReasonReferences: string[];
 }
 
 export interface PrioritiesResponseDto {
@@ -109,6 +119,7 @@ export interface PrioritiesResponseDto {
   limit: number;
   rulesSummary: string;
   limitations: string;
+  excludedOnHold: ExcludedOnHoldSummaryDto;
   data: PriorityRecommendationDto[];
 }
 

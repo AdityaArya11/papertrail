@@ -1,5 +1,5 @@
 import { type PrioritiesResponseDto } from '@papertrail/shared';
-import { AlertCircle, ArrowUpRight, Info, ListOrdered } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ArrowUpRight, Clock, Info, ListOrdered } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { SlaStatusBadge } from '@/components/status-badges';
@@ -42,7 +42,7 @@ export function TodaysFocusSection({
             ) : null}
           </div>
           <p className="text-xs text-slate-500 dark:text-neutral-400">
-            Deterministic priority queue of actionable open orders ranked by SLA urgency.
+            Deterministic queue ranked by SLA tier, internal actionability, and effective deadline.
           </p>
         </div>
 
@@ -64,12 +64,12 @@ export function TodaysFocusSection({
               Selection rules:
             </span>{' '}
             {priorities?.rulesSummary ??
-              'Excludes Delivered and On-Hold orders. Ranks Late first, then At Risk, then Normal. Within each tier, sorts by earliest SLA due date, earliest customer needed-by date (orders with a date first), oldest received date, and order reference.'}
+              'Excludes Delivered and On-Hold orders. Ranks Late first, then At Risk, then Normal. Within each tier, internal actionable stages rank ahead of external Submitted waits, then sorted by effective deadline min(SLA due date, customer needed-by date), needed-by presence, stage readiness, oldest received date, and order reference.'}
           </p>
           <p className="rounded-md border border-amber-200 bg-amber-50/80 px-3 py-2 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
             <span className="font-semibold">Limitation:</span>{' '}
             {priorities?.limitations ??
-              'Prioritizes SLA urgency only — not estimated work duration or external dependency readiness.'}
+              'Uses order deadlines and stage readiness only — not estimated work duration or exact external authority turnaround times.'}
           </p>
         </div>
       ) : null}
@@ -129,6 +129,11 @@ export function TodaysFocusSection({
                     <span className="text-xs text-slate-500 dark:text-neutral-400">
                       {SERVICE_LABELS[item.service]} · {STAGE_LABELS[item.stage]}
                     </span>
+                    {!item.isActionableInternally ? (
+                      <span className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                        External wait
+                      </span>
+                    ) : null}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-neutral-400">{item.reason}</p>
                 </div>
@@ -137,7 +142,16 @@ export function TodaysFocusSection({
               <div className="flex shrink-0 flex-wrap items-center gap-2.5 pl-10 md:pl-0">
                 <div className="text-left md:text-right">
                   <div className="text-xs font-medium text-slate-900 tabular-nums dark:text-neutral-100">
-                    Due {formatIsoDate(item.dueDate)}
+                    {item.isNeededByTighter
+                      ? `Need by ${formatIsoDate(item.effectiveDueDate)}`
+                      : `Due ${formatIsoDate(item.dueDate)}`}
+                  </div>
+                  <div className="flex items-center gap-1 text-[11px] text-slate-500 tabular-nums md:justify-end dark:text-neutral-400">
+                    <Clock className="size-3" />
+                    <span>
+                      {item.workingDaysInStage} wd in stage
+                      {item.isNeededByTighter ? ` · SLA ${formatIsoDate(item.dueDate)}` : ''}
+                    </span>
                   </div>
                 </div>
                 <SlaStatusBadge status={item.slaStatus} />
@@ -153,6 +167,25 @@ export function TodaysFocusSection({
           ))}
         </div>
       )}
+
+      {!loading && !error && priorities && priorities.excludedOnHold.total > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 border-t bg-orange-50/70 px-5 py-2.5 text-xs text-orange-950 dark:border-neutral-800 dark:bg-orange-950/40 dark:text-orange-200">
+          <AlertTriangle className="size-3.5 shrink-0 text-orange-700 dark:text-orange-400" />
+          <span>
+            <span className="font-semibold">
+              {priorities.excludedOnHold.total} on-hold{' '}
+              {priorities.excludedOnHold.total === 1 ? 'order' : 'orders'} excluded
+            </span>
+            {priorities.excludedOnHold.lateCount > 0
+              ? ` (${priorities.excludedOnHold.lateCount} past SLA due date)`
+              : ''}
+            {priorities.excludedOnHold.missingReasonReferences.length > 0
+              ? ` · Missing hold reason: ${priorities.excludedOnHold.missingReasonReferences.join(', ')}`
+              : ''}
+            . Filter the table below by <span className="font-medium">On Hold</span> to review.
+          </span>
+        </div>
+      ) : null}
     </section>
   );
 }

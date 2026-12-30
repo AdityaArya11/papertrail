@@ -85,6 +85,95 @@ describe('PrioritizationService.buildRecommendations', () => {
     expect(result.totalEligible).toBe(1);
     expect(result.selectedCount).toBe(1);
     expect(result.data.map((item) => item.reference)).toEqual(['PT-2003']);
+    expect(result.excludedOnHold).toEqual({
+      total: 1,
+      lateCount: 1,
+      missingReasonReferences: [],
+    });
+  });
+
+  it('tracks ON_HOLD orders missing a hold reason in excludedOnHold', () => {
+    const legacyHold = makeOrder({
+      id: 'hold-1',
+      reference: 'PT-1009',
+      stage: 'ON_HOLD',
+      slaStatus: 'LATE',
+      dueDate: '2027-01-06',
+      workingDaysRemaining: -3,
+    });
+    legacyHold.holdReason = null;
+    legacyHold.dataQualityIssues = ['MISSING_HOLD_REASON'];
+
+    const result = service.buildRecommendations([legacyHold], 10, '2027-01-11');
+    expect(result.totalEligible).toBe(0);
+    expect(result.excludedOnHold).toEqual({
+      total: 1,
+      lateCount: 1,
+      missingReasonReferences: ['PT-1009'],
+    });
+  });
+
+  it('ranks internally actionable stages ahead of externally waiting SUBMITTED orders within the same tier', () => {
+    const orders = [
+      makeOrder({
+        id: '1',
+        reference: 'PT-6001',
+        stage: 'SUBMITTED',
+        slaStatus: 'LATE',
+        dueDate: '2027-01-04',
+        workingDaysRemaining: -5,
+      }),
+      makeOrder({
+        id: '2',
+        reference: 'PT-6002',
+        stage: 'ISSUED',
+        slaStatus: 'LATE',
+        dueDate: '2027-01-08',
+        workingDaysRemaining: -1,
+      }),
+      makeOrder({
+        id: '3',
+        reference: 'PT-6003',
+        stage: 'DOCS_CHECKED',
+        slaStatus: 'LATE',
+        dueDate: '2027-01-08',
+        workingDaysRemaining: -1,
+      }),
+    ];
+
+    const result = service.buildRecommendations(orders, 10, '2027-01-11');
+    expect(result.data.map((item) => item.reference)).toEqual(['PT-6002', 'PT-6003', 'PT-6001']);
+    expect(result.data[0]?.isActionableInternally).toBe(true);
+    expect(result.data[2]?.isActionableInternally).toBe(false);
+    expect(result.data[2]?.reason).toContain('external authority');
+  });
+
+  it('uses effectiveDue = min(dueDate, neededBy) so tighter customer deadlines move up within a tier', () => {
+    const orders = [
+      makeOrder({
+        id: '1',
+        reference: 'PT-7001',
+        stage: 'RECEIVED',
+        slaStatus: 'AT_RISK',
+        dueDate: '2027-01-12',
+        workingDaysRemaining: 1,
+        neededBy: null,
+      }),
+      makeOrder({
+        id: '2',
+        reference: 'PT-7002',
+        stage: 'RECEIVED',
+        slaStatus: 'AT_RISK',
+        dueDate: '2027-01-13',
+        workingDaysRemaining: 2,
+        neededBy: '2027-01-12',
+      }),
+    ];
+
+    const result = service.buildRecommendations(orders, 10, '2027-01-11');
+    expect(result.data.map((item) => item.reference)).toEqual(['PT-7002', 'PT-7001']);
+    expect(result.data[0]?.effectiveDueDate).toBe('2027-01-12');
+    expect(result.data[0]?.reason).toContain('effective deadline');
   });
 
   it('ranks late orders before at-risk orders, and at-risk orders before normal orders', () => {

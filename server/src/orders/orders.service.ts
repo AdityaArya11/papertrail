@@ -123,7 +123,7 @@ export class OrdersService {
       this.prisma.order.findMany({
         where: {
           stage: {
-            notIn: ['DELIVERED', 'ON_HOLD'],
+            notIn: ['DELIVERED'],
           },
         },
       }),

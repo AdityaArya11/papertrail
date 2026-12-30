@@ -242,17 +242,22 @@ describe('Orders API (Express)', () => {
     expect(res.body.totalEligible).toBe(9);
     expect(res.body.selectedCount).toBe(9);
     expect(res.body.data.map((item: { reference: string }) => item.reference)).toEqual([
-      'PT-1001',
       'PT-1010',
       'PT-1012',
+      'PT-1001',
       'PT-1002',
-      'PT-1003',
       'PT-1007',
       'PT-1008',
-      'PT-1006',
+      'PT-1003',
       'PT-1011',
+      'PT-1006',
     ]);
-    expect(res.body.limitations).toMatch(/urgency/i);
+    expect(res.body.excludedOnHold).toEqual({
+      total: 2,
+      lateCount: 1,
+      missingReasonReferences: ['PT-1009'],
+    });
+    expect(res.body.limitations).toMatch(/deadlines/i);
 
     const limitedRes = await request(app).get('/api/orders/priorities?limit=3').expect(200);
     expect(limitedRes.body.totalEligible).toBe(9);

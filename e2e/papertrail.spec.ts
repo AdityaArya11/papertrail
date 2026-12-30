@@ -23,20 +23,22 @@ test.describe('PaperTrail Operations Dashboard & Order Tracking E2E', () => {
     const focusLinks = focusSection.locator('a[href^="/orders/"]');
     const firstRefs = await focusSection.locator('a.font-semibold').allTextContents();
     expect(firstRefs).toEqual([
-      'PT-1001',
       'PT-1010',
       'PT-1012',
+      'PT-1001',
       'PT-1002',
-      'PT-1003',
       'PT-1007',
       'PT-1008',
-      'PT-1006',
+      'PT-1003',
       'PT-1011',
+      'PT-1006',
     ]);
     await expect(focusLinks.first()).toBeVisible();
 
     await focusSection.getByRole('button', { name: 'How orders are ranked' }).click();
-    await expect(focusSection).toContainText(/SLA urgency only/i);
+    await expect(focusSection).toContainText(/order deadlines and stage readiness/i);
+    await expect(focusSection).toContainText('2 on-hold orders excluded');
+    await expect(focusSection).toContainText('Missing hold reason: PT-1009');
 
     // Filter by Late via KPI card
     await page.getByRole('button', { name: /Late Orders\s*4/i }).click();
