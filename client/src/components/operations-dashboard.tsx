@@ -3,6 +3,7 @@ import {
   ORDER_STAGES,
   type OrderStage,
   type OrdersSummaryDto,
+  type OrderTransitionResponseDto,
   type PrioritiesResponseDto,
   type SortDirection,
 } from '@papertrail/shared';
@@ -12,8 +13,10 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Plus,
   RefreshCw,
   Search,
   X,
@@ -21,6 +24,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import { AppHeader } from '@/components/app-header';
+import { CreateOrderDialog } from '@/components/create-order-dialog';
 import { SlaStatusBadge, StageBadge } from '@/components/status-badges';
 import { TodaysFocusSection } from '@/components/todays-focus-section';
 import { Button } from '@/components/ui/button';
@@ -101,6 +105,13 @@ export function OperationsDashboard() {
   const [sortOrder, setSortOrder] = useState<SortDirection>('asc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [createdNotice, setCreatedNotice] = useState<{
+    id: string;
+    reference: string;
+    dueDate: string;
+  } | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -187,6 +198,15 @@ export function OperationsDashboard() {
     void loadOrders();
   };
 
+  const handleOrderCreated = (result: OrderTransitionResponseDto) => {
+    setCreatedNotice({
+      id: result.order.id,
+      reference: result.order.reference,
+      dueDate: result.order.sla.dueDate,
+    });
+    handleRefresh();
+  };
+
   const clearFilters = () => {
     setStageFilter('ALL');
     setSlaFilter('ALL');
@@ -248,11 +268,48 @@ export function OperationsDashboard() {
               Monitor document order workflow stages, SLA deadlines, and holds in real time.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={handleRefresh}>
-            <RefreshCw className="size-3.5" />
-            Refresh
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={() => setCreateDialogOpen(true)}>
+              <Plus className="size-3.5" />
+              New Request
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleRefresh}>
+              <RefreshCw className="size-3.5" />
+              Refresh
+            </Button>
+          </div>
         </div>
+
+        {createdNotice ? (
+          <div
+            role="status"
+            className="flex flex-col items-start justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 sm:flex-row sm:items-center dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200"
+          >
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="size-4 shrink-0" />
+              <span>
+                Created order <span className="font-semibold">{createdNotice.reference}</span> (SLA
+                due {formatIsoDate(createdNotice.dueDate)}).
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <Link
+                to={`/orders/${encodeURIComponent(createdNotice.id)}`}
+                className="font-medium underline underline-offset-2 hover:opacity-80"
+              >
+                Open order
+              </Link>
+              <button
+                type="button"
+                onClick={() => setCreatedNotice(null)}
+                aria-label="Dismiss notification"
+                className="rounded p-0.5 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {/* Screen 1: KPI Metrics */}
         <section aria-label="Order summary metrics">
@@ -568,6 +625,13 @@ export function OperationsDashboard() {
           ) : null}
         </section>
       </main>
+
+      <CreateOrderDialog
+        open={createDialogOpen}
+        onClose={() => setCreateDialogOpen(false)}
+        onCreated={handleOrderCreated}
+        referenceDate={referenceDate}
+      />
     </div>
   );
 }

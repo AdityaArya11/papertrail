@@ -2,6 +2,7 @@ import {
   API_ROUTES,
   type AdvanceOrderRequest,
   type ApiErrorResponse,
+  type CreateOrderInput,
   type CustomerTrackingResponseDto,
   type HealthResponse,
   type HoldOrderRequest,
@@ -129,6 +130,9 @@ export const ordersApi = {
   history(id: string): Promise<OrderEventDto[]> {
     return apiClient.get<OrderEventDto[]>(API_ROUTES.orderHistory(id));
   },
+  create(payload: CreateOrderInput): Promise<OrderTransitionResponseDto> {
+    return apiClient.post<CreateOrderInput, OrderTransitionResponseDto>(API_ROUTES.orders, payload);
+  },
   advance(id: string, payload: AdvanceOrderRequest): Promise<OrderTransitionResponseDto> {
     return apiClient.post<AdvanceOrderRequest, OrderTransitionResponseDto>(
       API_ROUTES.orderAdvance(id),
@@ -163,6 +167,7 @@ export const fetchOrdersSummary = ordersApi.summary;
 export const fetchOrderPriorities = ordersApi.priorities;
 export const fetchOrders = ordersApi.list;
 export const fetchOrderDetail = ordersApi.getById;
+export const createOrder = ordersApi.create;
 export const advanceOrder = ordersApi.advance;
 export const holdOrder = ordersApi.hold;
 export const resumeOrder = ordersApi.resume;
