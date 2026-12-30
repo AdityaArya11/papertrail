@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { ORDER_SORT_FIELDS, ORDER_STAGES, SORT_DIRECTIONS } from './constants';
+import { ORDER_SORT_FIELDS, ORDER_STAGES, SERVICE_CODES, SORT_DIRECTIONS } from './constants';
+import { isoDateSchema } from './schemas';
 
 /**
  * Shared REST API contract between Express server (`server`)
@@ -110,3 +111,33 @@ export const trackingLookupSchema = z
   .strict();
 export type TrackingLookupRequest = z.input<typeof trackingLookupSchema>;
 export type ParsedTrackingLookup = z.output<typeof trackingLookupSchema>;
+
+export const createOrderRequestSchema = z
+  .object({
+    customerName: z.string().trim().min(1, 'Full name is required').max(120),
+    email: z
+      .string()
+      .transform((value) => value.trim())
+      .pipe(
+        z
+          .string()
+          .min(1, 'Email address is required')
+          .email('Please enter a valid email address')
+          .max(254),
+      ),
+    service: z.enum(SERVICE_CODES, {
+      errorMap: () => ({ message: 'Please select a valid document service' }),
+    }),
+    neededBy: isoDateSchema.nullable().optional(),
+  })
+  .strict();
+export type CreateOrderRequestInput = z.input<typeof createOrderRequestSchema>;
+export type ParsedCreateOrderRequest = z.output<typeof createOrderRequestSchema>;
+
+export const createOrderSchema = createOrderRequestSchema
+  .extend({
+    actorName: z.string().trim().min(1, 'Operator name is required').max(120).optional(),
+  })
+  .strict();
+export type CreateOrderInput = z.input<typeof createOrderSchema>;
+export type ParsedCreateOrder = z.output<typeof createOrderSchema>;

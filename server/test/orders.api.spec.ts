@@ -21,10 +21,12 @@ class InMemoryPrismaStore {
   serviceTargets: ServiceTarget[] = [];
   failNextEventCreate = false;
   private eventSeq = 1;
+  private orderSeq = 1;
 
   reset(): void {
     this.failNextEventCreate = false;
     this.eventSeq = 1;
+    this.orderSeq = 1;
 
     this.serviceTargets = SERVICE_CODES.map((serviceCode, idx) => ({
       id: `st-${idx + 1}`,
@@ -124,6 +126,21 @@ class InMemoryPrismaStore {
         findUnique: async (args: { where: { id: string } }) => {
           const found = this.orders.find((order) => order.id === args.where.id);
           return found ? { ...found } : null;
+        },
+        create: async (args: { data: Omit<Order, 'id' | 'createdAt' | 'updatedAt'> }) => {
+          if (this.orders.some((order) => order.reference === args.data.reference)) {
+            const err = Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
+            throw err;
+          }
+          const now = new Date(Date.now() + this.orderSeq);
+          const created: Order = {
+            id: `ord-new-${this.orderSeq++}`,
+            ...args.data,
+            createdAt: now,
+            updatedAt: now,
+          };
+          this.orders.push(created);
+          return { ...created };
         },
         updateMany: async (args: {
           where: {
@@ -470,10 +487,83 @@ describe('Orders API (Express)', () => {
     expect([advanceRes.status, holdRes.status].sort()).toEqual([200, 409]);
   });
 
+  it('POST /api/orders creates a new order with next reference, normalized email, and ORDER_CREATED event', async () => {
+    const res = await request(app)
+      .post('/api/orders')
+      .send({
+        customerName: 'Maya Lin',
+        email: '  Maya.Lin@Example.com ',
+        service: 'FINGERPRINT',
+        neededBy: '2027-01-18',
+        actorName: 'Jordan Lee',
+      })
+      .expect(201);
+
+    expect(res.body.order.reference).toBe('PT-1013');
+    expect(res.body.order.customerName).toBe('Maya Lin');
+    expect(res.body.order.email).toBe('maya.lin@example.com');
+    expect(res.body.order.stage).toBe('RECEIVED');
+    expect(res.body.order.receivedOn).toBe(DEFAULT_REFERENCE_DATE);
+    expect(res.body.order.neededBy).toBe('2027-01-18');
+    expect(res.body.order.sla.dueDate).toBe('2027-01-14');
+    expect(res.body.event.eventType).toBe('ORDER_CREATED');
+    expect(res.body.event.toStage).toBe('RECEIVED');
+    expect(res.body.event.actorName).toBe('Jordan Lee');
+    expect(res.body.event.metadata).toMatchObject({
+      source: 'operations-dashboard',
+      emailNormalizedFrom: 'Maya.Lin@Example.com',
+    });
+
+    const summary = await request(app).get('/api/orders/summary').expect(200);
+    expect(summary.body.total).toBe(13);
+  });
+
+  it('POST /api/orders rejects neededBy before received date and rolls back on audit failure', async () => {
+    await request(app)
+      .post('/api/orders')
+      .send({
+        customerName: 'Maya Lin',
+        email: 'maya.lin@example.com',
+        service: 'APOSTILLE',
+        neededBy: '2027-01-10',
+        actorName: 'Jordan Lee',
+      })
+      .expect(400);
+
+    store.failNextEventCreate = true;
+    await request(app)
+      .post('/api/orders')
+      .send({
+        customerName: 'Maya Lin',
+        email: 'maya.lin@example.com',
+        service: 'APOSTILLE',
+      })
+      .expect(500);
+
+    expect(store.orders).toHaveLength(12);
+    expect(store.events).toHaveLength(12);
+  });
+
+  it('POST /api/orders defaults actorName to Operations Intake when omitted', async () => {
+    const res = await request(app)
+      .post('/api/orders')
+      .send({
+        customerName: 'Alex Kim',
+        email: 'alex.kim@example.com',
+        service: 'APOSTILLE',
+      })
+      .expect(201);
+
+    expect(res.body.order.reference).toBe('PT-1013');
+    expect(res.body.event.actorName).toBe('Operations Intake');
+    expect(res.body.event.metadata).toMatchObject({ source: 'operations-dashboard' });
+  });
+
   it('serves OpenAPI JSON at /api/docs.json', async () => {
     const res = await request(app).get('/api/docs.json').expect(200);
     expect(res.body.openapi).toBe('3.0.3');
     expect(res.body.paths).toHaveProperty('/orders/priorities');
+    expect(res.body.paths['/orders']).toHaveProperty('post');
     expect(res.body.paths).toHaveProperty('/tracking/lookup');
   });
 });

@@ -1,4 +1,9 @@
-import { ORDER_SORT_FIELDS, ORDER_STAGES, SORT_DIRECTIONS } from '@papertrail/shared';
+import {
+  ORDER_SORT_FIELDS,
+  ORDER_STAGES,
+  SERVICE_CODES,
+  SORT_DIRECTIONS,
+} from '@papertrail/shared';
 
 export const openApiSpec = {
   openapi: '3.0.3',
@@ -77,6 +82,33 @@ export const openApiSpec = {
         responses: {
           '200': { description: 'Paginated enriched orders' },
           '400': { description: 'Invalid query parameters' },
+        },
+      },
+      post: {
+        tags: ['orders'],
+        summary: 'Create a new document order request and record ORDER_CREATED atomically',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['customerName', 'email', 'service'],
+                properties: {
+                  customerName: { type: 'string', example: 'Maya Lin' },
+                  email: { type: 'string', format: 'email', example: 'maya.lin@example.com' },
+                  service: { type: 'string', enum: [...SERVICE_CODES] },
+                  neededBy: { type: 'string', format: 'date', nullable: true },
+                  actorName: { type: 'string', example: 'Elena Ross' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '201': { description: 'Order created and ORDER_CREATED audit event recorded' },
+          '400': { description: 'Invalid input or neededBy earlier than received date' },
+          '409': { description: 'Concurrent reference allocation conflict' },
         },
       },
     },

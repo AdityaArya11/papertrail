@@ -1,5 +1,6 @@
 import {
   advanceOrderSchema,
+  createOrderSchema,
   holdOrderSchema,
   orderIdParamSchema,
   orderQuerySchema,
@@ -21,6 +22,12 @@ export function createOrdersRouter(
     const query = parseWithSchema(orderQuerySchema, req.query);
     const result = await ordersService.listOrders(query);
     res.status(200).json(result);
+  });
+
+  router.post('/', async (req, res) => {
+    const body = parseWithSchema(createOrderSchema, req.body);
+    const result = await ordersService.createOrder(body, { source: 'operations-dashboard' });
+    res.status(201).json(result);
   });
 
   // Register static paths before /:id so Express never treats them as IDs

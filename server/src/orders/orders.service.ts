@@ -3,18 +3,26 @@ import {
   type AdvanceOrderRequest,
   type EnrichedOrderDto,
   type HoldOrderRequest,
+  normalizeEmail,
   type OrderDetailDto,
+  type OrderEventMetadata,
   type OrderSortField,
   type OrdersSummaryDto,
   type OrderTransitionResponseDto,
   type PaginatedOrdersResponseDto,
+  type ParsedCreateOrderRequest,
   type ParsedOrderQuery,
   type PrioritiesResponseDto,
   type ResumeOrderRequest,
   type ServiceCode,
   type SortDirection,
 } from '@papertrail/shared';
-import { ConflictError, InternalServerError, NotFoundError } from '../common/errors';
+import {
+  BadRequestError,
+  ConflictError,
+  InternalServerError,
+  NotFoundError,
+} from '../common/errors';
 import { type HistoryService } from '../history/history.service';
 import { type PrioritizationService } from '../prioritization/prioritization.service';
 import { type SlaService } from '../sla/sla.service';
@@ -202,6 +210,117 @@ export class OrdersService {
         },
       },
     };
+  }
+
+  private async generateNextReference(tx: Prisma.TransactionClient): Promise<string> {
+    const existing = await tx.order.findMany({
+      select: { reference: true },
+    });
+
+    let maxNumber = 1000;
+    for (const row of existing) {
+      const match = /^PT-(\d+)$/.exec(row.reference);
+      if (!match) continue;
+      const num = Number(match[1]);
+      if (Number.isSafeInteger(num) && num > maxNumber) {
+        maxNumber = num;
+      }
+    }
+
+    return `PT-${maxNumber + 1}`;
+  }
+
+  private isUniqueConstraintError(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: unknown }).code === 'P2002'
+    );
+  }
+
+  async createOrder(
+    input: ParsedCreateOrderRequest & { actorName?: string },
+    options?: { source?: 'operations-dashboard' | 'customer-portal' },
+  ): Promise<OrderTransitionResponseDto> {
+    const referenceDate = this.slaService.getReferenceDate();
+    const neededByIso = input.neededBy ?? null;
+
+    if (neededByIso !== null && neededByIso < referenceDate) {
+      throw new BadRequestError('neededBy cannot be earlier than the received date.');
+    }
+
+    const source = options?.source ?? 'operations-dashboard';
+    const rawEmail = input.email.trim();
+    const normalizedEmail = normalizeEmail(rawEmail);
+    const defaultActorName = source === 'customer-portal' ? 'Customer Portal' : 'Operations Intake';
+    const actorName = input.actorName?.trim() || defaultActorName;
+    const receivedOnDate = this.slaService.parseIsoDate(referenceDate);
+    const neededByDate = neededByIso ? this.slaService.parseIsoDate(neededByIso) : null;
+
+    const metadata: OrderEventMetadata = {
+      source,
+      ...(rawEmail !== normalizedEmail ? { emailNormalizedFrom: rawEmail } : {}),
+    };
+
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(async (tx) => {
+          const targetMap = await this.loadServiceTargetMap(tx);
+          const targetWorkingDays = this.resolveTargetWorkingDays(targetMap, input.service);
+          const reference = await this.generateNextReference(tx);
+
+          const createdOrder = await tx.order.create({
+            data: {
+              reference,
+              customerName: input.customerName.trim(),
+              email: normalizedEmail,
+              service: input.service,
+              receivedOn: receivedOnDate,
+              stage: 'RECEIVED',
+              stageSince: receivedOnDate,
+              neededBy: neededByDate,
+              heldFrom: null,
+              holdReason: null,
+            },
+          });
+
+          const event = await this.historyService.recordEvent(tx, {
+            orderId: createdOrder.id,
+            eventType: 'ORDER_CREATED',
+            fromStage: null,
+            toStage: 'RECEIVED',
+            reason: null,
+            actorName,
+            metadata,
+          });
+
+          const enrichedOrder = this.trackingService.enrichOrder(
+            createdOrder,
+            targetWorkingDays,
+            referenceDate,
+          );
+
+          return {
+            order: enrichedOrder,
+            event: this.historyService.toDto(event),
+          };
+        });
+      } catch (error) {
+        if (this.isUniqueConstraintError(error) && attempt < maxAttempts) {
+          continue;
+        }
+        if (this.isUniqueConstraintError(error)) {
+          throw new ConflictError(
+            'Could not allocate a unique order reference due to concurrent requests. Please retry.',
+          );
+        }
+        throw error;
+      }
+    }
+
+    throw new InternalServerError('Order creation could not be completed.');
   }
 
   async getOrderById(id: string): Promise<OrderDetailDto> {
