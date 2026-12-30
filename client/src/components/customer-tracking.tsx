@@ -1,9 +1,19 @@
 import { type CustomerTrackingResponseDto } from '@papertrail/shared';
-import { AlertCircle, AlertTriangle, Check, FileText, Loader2, Pause, Search } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Check,
+  FilePlus2,
+  FileText,
+  Loader2,
+  Pause,
+  Search,
+} from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { ApiError, lookupCustomerTracking } from '@/lib/api';
@@ -13,7 +23,8 @@ import { cn } from '@/lib/utils';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function CustomerTracking() {
-  const [reference, setReference] = useState('');
+  const [searchParams] = useSearchParams();
+  const [reference, setReference] = useState(() => searchParams.get('ref') ?? '');
   const [email, setEmail] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -68,14 +79,20 @@ export function CustomerTracking() {
     <div className="bg-background min-h-screen">
       {/* Standalone public header — intentionally no internal dashboard navigation */}
       <header className="border-b bg-white dark:bg-neutral-950">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-2 text-slate-900 dark:text-neutral-100">
             <span className="flex size-8 items-center justify-center rounded-md bg-blue-700 text-white dark:bg-blue-600">
               <FileText className="size-4" />
             </span>
             <span className="text-base font-semibold tracking-tight">PaperTrail</span>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <Link to="/request" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
+              <FilePlus2 className="size-3.5" />
+              Request Document
+            </Link>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
@@ -332,8 +349,15 @@ export function CustomerTracking() {
         ) : null}
 
         <p className="text-center text-xs text-slate-500 dark:text-neutral-400">
-          Need assistance with your order? Contact PaperTrail support and reference your order
-          number.
+          Need a new document?{' '}
+          <Link
+            to="/request"
+            className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+          >
+            Submit a document request
+          </Link>
+          . Need assistance with an existing order? Contact PaperTrail support and reference your
+          order number.
         </p>
       </main>
     </div>

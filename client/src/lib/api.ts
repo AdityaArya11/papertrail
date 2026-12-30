@@ -3,6 +3,8 @@ import {
   type AdvanceOrderRequest,
   type ApiErrorResponse,
   type CreateOrderInput,
+  type CreateOrderRequestInput,
+  type CustomerOrderRequestReceiptDto,
   type CustomerTrackingResponseDto,
   type HealthResponse,
   type HoldOrderRequest,
@@ -160,6 +162,12 @@ export const trackingApi = {
       payload,
     );
   },
+  requestDocument(payload: CreateOrderRequestInput): Promise<CustomerOrderRequestReceiptDto> {
+    return apiClient.post<CreateOrderRequestInput, CustomerOrderRequestReceiptDto>(
+      API_ROUTES.trackingRequest,
+      payload,
+    );
+  },
 };
 
 // Convenience named exports used by UI components
@@ -172,3 +180,4 @@ export const advanceOrder = ordersApi.advance;
 export const holdOrder = ordersApi.hold;
 export const resumeOrder = ordersApi.resume;
 export const lookupCustomerTracking = trackingApi.lookup;
+export const createCustomerOrderRequest = trackingApi.requestDocument;

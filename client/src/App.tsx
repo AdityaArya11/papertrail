@@ -1,4 +1,5 @@
 import { Link, Route, Routes, useParams } from 'react-router-dom';
+import { CustomerOrderRequest } from '@/components/customer-order-request';
 import { CustomerTracking } from '@/components/customer-tracking';
 import { OperationsDashboard } from '@/components/operations-dashboard';
 import { OrderDetailView } from '@/components/order-detail-view';
@@ -33,6 +34,7 @@ export function App() {
       <Route path="/" element={<OperationsDashboard />} />
       <Route path="/orders/:id" element={<OrderDetailRoute />} />
       <Route path="/tracking" element={<CustomerTracking />} />
+      <Route path="/request" element={<CustomerOrderRequest />} />
       <Route path="*" element={<NotFoundRoute />} />
     </Routes>
   );

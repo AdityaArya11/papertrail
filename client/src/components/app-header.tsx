@@ -1,8 +1,10 @@
-import { Calendar, FileText } from 'lucide-react';
+import { Calendar, FileText, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { buttonVariants } from '@/components/ui/button';
 import { appConfig } from '@/lib/config';
 import { formatIsoDate } from '@/lib/labels';
+import { cn } from '@/lib/utils';
 
 interface AppHeaderProps {
   referenceDate?: string;
@@ -26,14 +28,18 @@ export function AppHeader({ referenceDate }: AppHeaderProps) {
           </Link>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-neutral-400">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="hidden items-center gap-2 text-xs text-slate-600 md:flex dark:text-neutral-400">
             <Calendar className="size-3.5 text-slate-400 dark:text-neutral-500" />
-            <span className="hidden sm:inline">Reference date:</span>
+            <span className="hidden lg:inline">Reference date:</span>
             <span className="font-medium text-slate-900 dark:text-neutral-100">
               {formatIsoDate(effectiveDate)}
             </span>
           </div>
+          <Link to="/tracking" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
+            <Search className="size-3.5" />
+            Track Order
+          </Link>
           <ThemeToggle />
         </div>
       </div>
